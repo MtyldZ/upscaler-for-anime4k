@@ -59,6 +59,18 @@ function getDevice() {
   return devicePromise;
 }
 
+// Current frame at its stored size. Videos with non-square pixels are shown at another size (e.g. 858x482 as
+// 858x483), and copyExternalImageToTexture stretches them by repeating rows/columns: visible seams.
+function grabFrame(video) {
+  const frame = new VideoFrame(video);
+  const { width, height } = frame.visibleRect;
+  const rotated = (width > height) !== (frame.displayWidth > frame.displayHeight);
+  if (rotated || (width === frame.displayWidth && height === frame.displayHeight)) return frame;
+  const stored = new VideoFrame(frame, { displayWidth: width, displayHeight: height });
+  frame.close();
+  return stored;
+}
+
 function destroyAll(p) {
   if (Array.isArray(p?.pipelines)) p.pipelines.forEach(destroyAll);
   p?.getOutputTexture?.().destroy();
@@ -129,11 +141,15 @@ async function start(video) {
     s.input?.destroy();
     canvas.width = s.pw;
     canvas.height = s.ph;
+    s.vw = video.videoWidth;
+    s.vh = video.videoHeight;
+    const frame = video.readyState >= 2 ? grabFrame(video) : null;
     s.input = device.createTexture({
-      size: [video.videoWidth, video.videoHeight],
+      size: frame ? [frame.displayWidth, frame.displayHeight] : [s.vw, s.vh],
       format: 'rgba16float',
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
     });
+    frame?.close();
     const name = settings.mode === 'auto' ? AUTO_TIERS[s.tier] : settings.mode;
     s.pipe = makePipeline(A, name, device, s.input, { width: s.pw, height: s.ph });
     s.bind = device.createBindGroup({
@@ -178,7 +194,13 @@ async function start(video) {
   };
 
   s.draw = () => {
-    device.queue.copyExternalImageToTexture({ source: video }, { texture: s.input }, [s.input.width, s.input.height]);
+    const frame = grabFrame(video);
+    if (frame.displayWidth !== s.input.width || frame.displayHeight !== s.input.height) {
+      frame.close();
+      return s.build(); // draws again with a matching input
+    }
+    device.queue.copyExternalImageToTexture({ source: frame }, { texture: s.input }, [s.input.width, s.input.height]);
+    frame.close();
     const enc = device.createCommandEncoder();
     s.pipe.pass(enc);
     const pass = enc.beginRenderPass({
@@ -224,7 +246,7 @@ async function start(video) {
       s.lastMedia = meta.mediaTime;
     }
     try {
-      if (video.videoWidth !== s.input.width || video.videoHeight !== s.input.height) {
+      if (video.videoWidth !== s.vw || video.videoHeight !== s.vh) {
         s.layout();
         clearTimeout(s.timer);
         s.build();
