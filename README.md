@@ -1,6 +1,6 @@
 # Upscaler for Anime4K
 
-Chrome extension that upscales HTML5 video in real time with [Anime4K](https://github.com/bloc97/Anime4K), running locally on your GPU via WebGPU. No servers, no network calls.
+Chrome extension that upscales HTML5 video in real time with [Anime4K](https://github.com/bloc97/Anime4K), running locally on your GPU via WebGPU. No servers: video never leaves your computer. The only network call is a daily check for a new version on GitHub, made when you open the menu.
 
 ## Install
 
@@ -8,7 +8,7 @@ Chrome extension that upscales HTML5 video in real time with [Anime4K](https://g
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and select the unzipped folder.
 
-**Updating:** unzip the new release over the old folder, click the reload icon on the extension card, then refresh any open video tabs.
+**Updating:** the menu shows a notice when a new version is out. Unzip the new release over the old folder, click the reload icon on the extension card, then refresh any open video tabs.
 
 Requires Chrome or Edge with WebGPU (Chrome 113+).
 

@@ -29,6 +29,21 @@ const setTheme = (t) => {
 for (const b of document.querySelectorAll('.seg button')) b.onclick = () => setTheme(b.dataset.theme);
 setTheme(document.documentElement.dataset.theme);
 
+// Update notice: ask GitHub for the latest release at most once a day. Any failure shows nothing.
+(async () => {
+  try {
+    let { time = 0, latest } = JSON.parse(localStorage.update || '{}');
+    if (Date.now() - time > 864e5) {
+      const r = await fetch('https://api.github.com/repos/MtyldZ/upscaler-for-anime4k/releases/latest');
+      latest = (await r.json()).tag_name.replace(/^v/, '');
+      localStorage.update = JSON.stringify({ time: Date.now(), latest });
+    }
+    if (latest.localeCompare(chrome.runtime.getManifest().version, 'en', { numeric: true }) <= 0) return;
+    $('update').textContent = `Version ${latest} available – download`;
+    $('update').hidden = false;
+  } catch {}
+})();
+
 (async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const ask = (cmd) => chrome.tabs.sendMessage(tab.id, cmd).catch(() => null);
